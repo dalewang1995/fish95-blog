@@ -1,0 +1,5 @@
+# 部署前把 Sitemap 地址改成你的域名
+User-agent: *
+Allow: /
+
+Sitemap: https://example.com/sitemap-index.xml

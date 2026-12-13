@@ -1,0 +1,20 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { getLabels } from '../lib/i18n';
+
+const lang = 'zh' as const;
+const l = getLabels(lang);
+---
+
+<BaseLayout lang={lang} title={l.notFoundTitle} switchHref="/en/" noindex>
+  <div class="page-head">
+    <h1>{l.notFoundTitle}</h1>
+    <p>{l.notFoundText}</p>
+  </div>
+
+  <p>
+    <a class="back-home" href="/">← {l.backHome}</a>
+    <span aria-hidden="true"> · </span>
+    <a class="back-home" href="/en/" lang="en" hreflang="en">English home</a>
+  </p>
+</BaseLayout>

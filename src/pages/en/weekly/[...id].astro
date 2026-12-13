@@ -1,0 +1,108 @@
+---
+import { getEntry, render } from 'astro:content';
+import BaseLayout from '../../../layouts/BaseLayout.astro';
+import {
+  getWeeklyIssues,
+  hasWeeklyIssue,
+  issueLabel,
+  weeklyMinutes,
+  weeklyPath,
+  type WeeklyIssue,
+} from '../../../lib/weekly';
+import { weeklyIndexPath, weeklyRssPath } from '../../../lib/i18n';
+import { formatDate, isoDate } from '../../../lib/posts';
+import { siteConfig } from '../../../site.config';
+
+interface Props {
+  issue: WeeklyIssue;
+  newer?: WeeklyIssue;
+  older?: WeeklyIssue;
+}
+
+export async function getStaticPaths() {
+  const issues = await getWeeklyIssues('en');
+  return issues.map((issue, index) => ({
+    params: { id: issue.id },
+    props: {
+      issue,
+      newer: issues[index - 1],
+      older: issues[index + 1],
+    },
+  }));
+}
+
+const { issue, newer, older } = Astro.props as Props;
+const entry = await getEntry('weeklyEn', issue.id);
+if (!entry) throw new Error(`Field note not found: ${issue.id}`);
+const { Content } = await render(entry);
+const minutes = weeklyMinutes(entry.body, 'en');
+const otherLang = (await hasWeeklyIssue('zh', issue.id)) ? weeklyPath('zh', issue.id) : undefined;
+
+const issueUrl = new URL(weeklyPath('en', issue.id), Astro.site ?? Astro.url).toString();
+const jsonLd = JSON.stringify({
+  '@context': 'https://schema.org',
+  '@type': 'BlogPosting',
+  headline: issue.title,
+  description: issue.description,
+  datePublished: issue.date.toISOString(),
+  dateModified: issue.date.toISOString(),
+  inLanguage: 'en',
+  author: { '@type': 'Person', name: siteConfig.author },
+  publisher: { '@type': 'Person', name: siteConfig.author },
+  isPartOf: { '@type': 'Blog', name: 'Field Notes' },
+  mainEntityOfPage: issueUrl,
+  url: issueUrl,
+}).replace(/</g, '\\u003c');
+---
+
+<BaseLayout
+  lang="en"
+  title={`Field Notes ${issueLabel(issue.issue)} · ${issue.title}`}
+  description={issue.description}
+  switchHref={otherLang ?? weeklyIndexPath('zh')}
+  altHref={otherLang}
+  current="weekly"
+  ogType="article"
+>
+  <link rel="alternate" type="application/rss+xml" title="Field Notes" href={weeklyRssPath('en')} slot="head" />
+  <script type="application/ld+json" slot="head" set:html={jsonLd} />
+
+  <article>
+    <header class="post-header">
+      <p class="weekly-kicker">Field Notes · Issue {issueLabel(issue.issue)}</p>
+      <h1>{issue.title}</h1>
+      <p class="post-meta">
+        <time datetime={isoDate(issue.date)}>{formatDate(issue.date, 'en')}</time>
+        <span class="dot" aria-hidden="true"></span>
+        <span>{minutes} min read</span>
+      </p>
+    </header>
+
+    {otherLang && (
+      <p class="translation-note">
+        This issue is also available in <a href={otherLang} hreflang="zh-CN" lang="zh-CN">中文</a>.
+      </p>
+    )}
+
+    <div class="prose">
+      <Content />
+    </div>
+
+    <nav class="post-nav" aria-label="Field notes navigation">
+      {newer && (
+        <a href={weeklyPath('en', newer.id)} rel="prev">
+          <span class="post-nav-label">Newer issue</span>
+          <span class="post-nav-title">{issueLabel(newer.issue)} · {newer.title}</span>
+        </a>
+      )}
+      {older && (
+        <a class="older" href={weeklyPath('en', older.id)} rel="next">
+          <span class="post-nav-label">Older issue</span>
+          <span class="post-nav-title">{issueLabel(older.issue)} · {older.title}</span>
+        </a>
+      )}
+    </nav>
+
+    <a class="back-home" href={weeklyIndexPath('en')}>← Back to Field Notes</a>
+  </article>
+</BaseLayout>

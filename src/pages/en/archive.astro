@@ -1,0 +1,31 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { getPosts, groupByYear, isoDate } from '../../lib/posts';
+import { getLabels, postPath } from '../../lib/i18n';
+
+const lang = 'en' as const;
+const l = getLabels(lang);
+const posts = await getPosts(lang);
+const groups = groupByYear(posts);
+---
+
+<BaseLayout lang={lang} title={l.archiveTitle} switchHref="/archive/" altHref="/archive/" current="archive">
+  <div class="page-head">
+    <h1>{l.archiveTitle}</h1>
+    <p>{l.postsCount(posts.length)}</p>
+  </div>
+
+  {groups.map((group) => (
+    <section aria-labelledby={`year-${group.year}`}>
+      <h2 class="archive-year" id={`year-${group.year}`}>{group.year}</h2>
+      <ul class="archive-list">
+        {group.posts.map((post) => (
+          <li>
+            <time datetime={isoDate(post.date)}>{isoDate(post.date).slice(5)}</time>
+            <a href={postPath(lang, post.id)}>{post.title}</a>
+          </li>
+        ))}
+      </ul>
+    </section>
+  ))}
+</BaseLayout>

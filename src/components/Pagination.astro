@@ -1,0 +1,53 @@
+---
+interface Props {
+  current: number;
+  total: number;
+  hrefFor: (page: number) => string;
+  lang: 'zh' | 'en';
+}
+
+const { current, total, hrefFor, lang } = Astro.props;
+const labels = {
+  zh: { nav: '分页', prev: '上一页', next: '下一页' },
+  en: { nav: 'Pagination', prev: 'Previous page', next: 'Next page' },
+}[lang];
+
+const items: (number | 'ellipsis')[] = [];
+if (total > 1) {
+  items.push(1);
+  const start = Math.max(2, current - 1);
+  const end = Math.min(total - 1, current + 1);
+  if (start > 2) items.push('ellipsis');
+  for (let page = start; page <= end; page += 1) items.push(page);
+  if (end < total - 1) items.push('ellipsis');
+  if (total > 1) items.push(total);
+}
+---
+
+{total > 1 && (
+  <nav class="pagination" aria-label={labels.nav}>
+    {current > 1 ? (
+      <a href={hrefFor(current - 1)} rel="prev" aria-label={labels.prev}>‹</a>
+    ) : (
+      <span class="disabled" aria-hidden="true">‹</span>
+    )}
+
+    {items.map((item) =>
+      item === 'ellipsis' ? (
+        <span class="ellipsis" aria-hidden="true">…</span>
+      ) : item === current ? (
+        <span aria-current="page">{item}</span>
+      ) : (
+        <a href={hrefFor(item)} aria-label={lang === 'zh' ? `第 ${item} 页` : `Page ${item}`}>
+          {item}
+        </a>
+      ),
+    )}
+
+    {current < total ? (
+      <a href={hrefFor(current + 1)} rel="next" aria-label={labels.next}>›</a>
+    ) : (
+      <span class="disabled" aria-hidden="true">›</span>
+    )}
+  </nav>
+)}

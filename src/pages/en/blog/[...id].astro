@@ -1,0 +1,111 @@
+---
+import { getEntry, render } from 'astro:content';
+import BaseLayout from '../../../layouts/BaseLayout.astro';
+import { getPosts, hasPost, isoDate, formatDate, prevNext, type Lang, type Post } from '../../../lib/posts';
+import { getLabels, postPath, tagPath, homePath } from '../../../lib/i18n';
+import { siteConfig } from '../../../site.config';
+
+interface Props {
+  post: Post;
+  posts: Post[];
+}
+
+export async function getStaticPaths() {
+  const lang: Lang = 'en';
+  const posts = await getPosts(lang);
+  return posts.map((post) => ({
+    params: { id: post.id },
+    props: { post, posts },
+  }));
+}
+
+const lang: Lang = 'en';
+const l = getLabels(lang);
+const { post, posts } = Astro.props as Props;
+const entry = await getEntry('blogEn', post.id);
+if (!entry) throw new Error(`Post not found: ${post.id}`);
+const { Content } = await render(entry);
+const { newer, older } = prevNext(posts, post.id);
+const otherLang = (await hasPost('zh', post.id)) ? postPath('zh', post.id) : undefined;
+const updated = post.updated && post.updated.getTime() !== post.date.getTime() ? post.updated : undefined;
+
+const postUrl = new URL(postPath(lang, post.id), Astro.site ?? Astro.url).toString();
+const jsonLd = JSON.stringify({
+  '@context': 'https://schema.org',
+  '@type': 'BlogPosting',
+  headline: post.title,
+  description: post.description,
+  datePublished: post.date.toISOString(),
+  dateModified: (post.updated ?? post.date).toISOString(),
+  inLanguage: 'en',
+  author: { '@type': 'Person', name: siteConfig.author },
+  publisher: { '@type': 'Person', name: siteConfig.author },
+  mainEntityOfPage: postUrl,
+  url: postUrl,
+  keywords: post.tags.join(','),
+}).replace(/</g, '\\u003c');
+---
+
+<BaseLayout
+  lang={lang}
+  title={post.title}
+  description={post.description}
+  switchHref={otherLang ?? '/'}
+  altHref={otherLang}
+  current="post"
+  ogType="article"
+>
+  <script type="application/ld+json" slot="head" set:html={jsonLd} />
+
+  <article>
+    <header class="post-header">
+      <h1>{post.title}</h1>
+      <p class="post-meta">
+        <span>{l.publishedOn}</span>
+        <time datetime={isoDate(post.date)}>{formatDate(post.date, lang)}</time>
+        <span class="dot" aria-hidden="true"></span>
+        <span>{l.minutes(post.minutes)}</span>
+      </p>
+      {updated && (
+        <p class="post-meta">
+          <span>{l.updatedOn}</span>
+          <time datetime={isoDate(updated)}>{formatDate(updated, lang)}</time>
+        </p>
+      )}
+      {post.tags.length > 0 && (
+        <div class="post-tags">
+          {post.tags.map((tag) => (
+            <a href={tagPath(lang, tag)}>#{tag}</a>
+          ))}
+        </div>
+      )}
+    </header>
+
+    {otherLang && (
+      <p class="translation-note">
+        This post is also available in <a href={otherLang} hreflang="zh-CN" lang="zh-CN">中文</a>.
+      </p>
+    )}
+
+    <div class="prose">
+      <Content />
+    </div>
+
+    <nav class="post-nav" aria-label="Post navigation">
+      {newer && (
+        <a href={postPath(lang, newer.id)} rel="prev">
+          <span class="post-nav-label">{l.newer}</span>
+          <span class="post-nav-title">{newer.title}</span>
+        </a>
+      )}
+      {older && (
+        <a class="older" href={postPath(lang, older.id)} rel="next">
+          <span class="post-nav-label">{l.older}</span>
+          <span class="post-nav-title">{older.title}</span>
+        </a>
+      )}
+    </nav>
+
+    <a class="back-home" href={homePath(lang)}>← {l.backHome}</a>
+  </article>
+</BaseLayout>

@@ -1,0 +1,44 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import PostList from '../../components/PostList.astro';
+import { getPosts, collectTags, postsByTag, type Post } from '../../lib/posts';
+import { getLabels, tagPath } from '../../lib/i18n';
+
+interface Props {
+  tag: string;
+  posts: Post[];
+  counterpart: boolean;
+}
+
+export async function getStaticPaths() {
+  const [posts, enPosts] = await Promise.all([getPosts('zh'), getPosts('en')]);
+  return collectTags(posts).map(({ tag }) => ({
+    params: { tag },
+    props: {
+      tag,
+      posts: postsByTag(posts, tag),
+      counterpart: postsByTag(enPosts, tag).length > 0,
+    },
+  }));
+}
+
+const lang = 'zh' as const;
+const l = getLabels(lang);
+const { tag, posts, counterpart } = Astro.props as Props;
+const otherHref = counterpart ? tagPath('en', tag) : undefined;
+---
+
+<BaseLayout
+  lang={lang}
+  title={l.tag(tag)}
+  switchHref={otherHref ?? '/en/tags/'}
+  altHref={otherHref}
+  current="tags"
+>
+  <div class="page-head">
+    <h1>标签：{tag}</h1>
+    <p>{l.taggedCount(posts.length)}</p>
+  </div>
+
+  <PostList posts={posts} lang={lang} />
+</BaseLayout>

@@ -1,0 +1,25 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import PostList from '../../components/PostList.astro';
+import Pagination from '../../components/Pagination.astro';
+import { getPosts, paginate, totalPages } from '../../lib/posts';
+import { getLabels, pagePath } from '../../lib/i18n';
+import { siteConfig } from '../../site.config';
+
+const lang = 'en' as const;
+const l = getLabels(lang);
+const posts = await getPosts(lang);
+const total = totalPages(posts);
+const pagePosts = paginate(posts, 1);
+---
+
+<BaseLayout lang={lang} switchHref="/" altHref="/" current="home">
+  <section class="intro" aria-labelledby="home-title">
+    <h1 id="home-title" class="visually-hidden">{siteConfig.title} — notes</h1>
+    <p>{siteConfig.intro.en}</p>
+  </section>
+
+  <h2 class="section-label">{l.newest}</h2>
+  <PostList posts={pagePosts} lang={lang} />
+  <Pagination current={1} total={total} lang={lang} hrefFor={(page) => pagePath(lang, page)} />
+</BaseLayout>

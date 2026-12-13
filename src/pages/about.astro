@@ -1,0 +1,39 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { getLabels } from '../lib/i18n';
+import { siteConfig } from '../site.config';
+
+const lang = 'zh' as const;
+const l = getLabels(lang);
+---
+
+<BaseLayout lang={lang} title={l.aboutTitle} switchHref="/en/about/" altHref="/en/about/" current="about">
+  <div class="page-head">
+    <h1>{l.aboutTitle}</h1>
+  </div>
+
+  <div class="prose about-prose">
+    <p>
+      你好，我是 {siteConfig.author}。这里是我的个人博客，用来存放那些值得写下来、并且愿意慢慢打磨的内容。
+    </p>
+
+    <h2>我在写什么</h2>
+    <p>
+      主要围绕产品、工程实践和日常生活：做过的事情、踩过的坑、读过的书，以及一些还没有答案的问题。不求篇篇有用，但求每篇都真诚。
+    </p>
+
+    <h2>这个站的原则</h2>
+    <ul>
+      <li><strong>安静</strong>：没有弹窗、没有推荐流，只有文章本身。</li>
+      <li><strong>可访问</strong>：语义化结构、键盘可用的搜索、清晰的焦点样式、尊重系统的减少动效设置，正文对比度满足 WCAG AA。</li>
+      <li><strong>快速</strong>：静态生成，几乎不发额外请求，弱网下也能读。</li>
+    </ul>
+
+    <h2>保持联系</h2>
+    <p>
+      你可以通过 <a href="/rss.xml">RSS</a> 订阅更新。这个站点用
+      <a href="https://astro.build" target="_blank" rel="noopener noreferrer">Astro</a>
+      构建，文章用 Markdown 写作。
+    </p>
+  </div>
+</BaseLayout>

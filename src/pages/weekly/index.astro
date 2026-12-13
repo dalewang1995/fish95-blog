@@ -1,0 +1,54 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { getWeeklyIssues, issueLabel, weeklyPath } from '../../lib/weekly';
+import { weeklyRssPath } from '../../lib/i18n';
+import { formatDate, isoDate } from '../../lib/posts';
+
+const issues = await getWeeklyIssues('zh');
+---
+
+<BaseLayout
+  lang="zh"
+  title="试验田"
+  description="每周做一个小实验，记录过程、数据和结论。"
+  switchHref="/en/weekly/"
+  altHref="/en/weekly/"
+  current="weekly"
+>
+  <link rel="alternate" type="application/rss+xml" title="试验田" href={weeklyRssPath('zh')} slot="head" />
+
+  <div class="page-head">
+    <h1>试验田</h1>
+    <p>每周做一个小实验，记录过程、数据和结论。</p>
+  </div>
+
+  <div class="weekly-guide">
+    <p>固定四块：本周实验、一个工具、两条见闻、本周画面。每周一更新。</p>
+    <a href={weeklyRssPath('zh')}>RSS 订阅</a>
+  </div>
+
+  <ul class="weekly-list">
+    {issues.map((issue) => (
+      <li class="weekly-entry">
+        <a class="weekly-cover" href={weeklyPath('zh', issue.id)} tabindex="-1" aria-hidden="true">
+          {issue.cover ? (
+            <img src={issue.cover} alt="" loading="lazy" decoding="async" />
+          ) : (
+            <span class="weekly-cover-art">
+              <span class="weekly-cover-label">试验田</span>
+              <span class="weekly-cover-no">{issueLabel(issue.issue)}</span>
+            </span>
+          )}
+        </a>
+        <div class="weekly-body">
+          <p class="weekly-meta">
+            <span class="weekly-no">{issueLabel(issue.issue)}</span>
+            <time datetime={isoDate(issue.date)}>{formatDate(issue.date, 'zh')}</time>
+          </p>
+          <h2><a href={weeklyPath('zh', issue.id)}>{issue.title}</a></h2>
+          <p class="weekly-desc">{issue.description}</p>
+        </div>
+      </li>
+    ))}
+  </ul>
+</BaseLayout>

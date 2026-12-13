@@ -1,0 +1,54 @@
+---
+import BaseLayout from '../../../layouts/BaseLayout.astro';
+import { getWeeklyIssues, issueLabel, weeklyPath } from '../../../lib/weekly';
+import { weeklyRssPath } from '../../../lib/i18n';
+import { formatDate, isoDate } from '../../../lib/posts';
+
+const issues = await getWeeklyIssues('en');
+---
+
+<BaseLayout
+  lang="en"
+  title="Field Notes"
+  description="A small experiment every week — the process, the data, and what I learned."
+  switchHref="/weekly/"
+  altHref="/weekly/"
+  current="weekly"
+>
+  <link rel="alternate" type="application/rss+xml" title="Field Notes" href={weeklyRssPath('en')} slot="head" />
+
+  <div class="page-head">
+    <h1>Field Notes</h1>
+    <p>A small experiment every week — the process, the data, and what I learned.</p>
+  </div>
+
+  <div class="weekly-guide">
+    <p>Four fixed blocks: this week's experiment, one tool, two observations, and one frame. New issue every Monday.</p>
+    <a href={weeklyRssPath('en')}>RSS feed</a>
+  </div>
+
+  <ul class="weekly-list">
+    {issues.map((issue) => (
+      <li class="weekly-entry">
+        <a class="weekly-cover" href={weeklyPath('en', issue.id)} tabindex="-1" aria-hidden="true">
+          {issue.cover ? (
+            <img src={issue.cover} alt="" loading="lazy" decoding="async" />
+          ) : (
+            <span class="weekly-cover-art">
+              <span class="weekly-cover-label">Field Notes</span>
+              <span class="weekly-cover-no">{issueLabel(issue.issue)}</span>
+            </span>
+          )}
+        </a>
+        <div class="weekly-body">
+          <p class="weekly-meta">
+            <span class="weekly-no">{issueLabel(issue.issue)}</span>
+            <time datetime={isoDate(issue.date)}>{formatDate(issue.date, 'en')}</time>
+          </p>
+          <h2><a href={weeklyPath('en', issue.id)}>{issue.title}</a></h2>
+          <p class="weekly-desc">{issue.description}</p>
+        </div>
+      </li>
+    ))}
+  </ul>
+</BaseLayout>

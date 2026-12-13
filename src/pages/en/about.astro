@@ -1,0 +1,45 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { getLabels } from '../../lib/i18n';
+import { siteConfig } from '../../site.config';
+
+const lang = 'en' as const;
+const l = getLabels(lang);
+---
+
+<BaseLayout lang={lang} title={l.aboutTitle} switchHref="/about/" altHref="/about/" current="about">
+  <div class="page-head">
+    <h1>{l.aboutTitle}</h1>
+  </div>
+
+  <div class="prose about-prose">
+    <p>
+      Hi, I'm {siteConfig.author}. This is my personal blog: a place for things worth writing down
+      and polishing slowly.
+    </p>
+
+    <h2>What I write about</h2>
+    <p>
+      Mostly products, engineering practice, and everyday life — what I've built, what broke, what
+      I've read, and questions I don't have answers to yet. Not every post needs to be useful, but
+      each one should be honest.
+    </p>
+
+    <h2>Principles of this site</h2>
+    <ul>
+      <li><strong>Quiet</strong>: no popups, no feed recommendations, just the writing.</li>
+      <li>
+        <strong>Accessible</strong>: semantic markup, keyboard-friendly search, visible focus styles,
+        respect for reduced motion, and text contrast that meets WCAG AA.
+      </li>
+      <li><strong>Fast</strong>: statically generated, with almost no extra requests.</li>
+    </ul>
+
+    <h2>Keep in touch</h2>
+    <p>
+      You can follow along via <a href="/en/rss.xml">RSS</a>. The site is built with
+      <a href="https://astro.build" target="_blank" rel="noopener noreferrer">Astro</a>
+      and written in Markdown.
+    </p>
+  </div>
+</BaseLayout>

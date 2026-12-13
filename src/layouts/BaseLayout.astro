@@ -1,0 +1,108 @@
+---
+import Header from '../components/Header.astro';
+import Footer from '../components/Footer.astro';
+import SearchDialog from '../components/SearchDialog.astro';
+import { siteConfig } from '../site.config';
+import { getLabels, rssPath } from '../lib/i18n';
+import type { Lang } from '../lib/posts';
+import '../styles/global.css';
+
+interface Props {
+  lang: Lang;
+  title?: string;
+  description?: string;
+  switchHref: string;
+  altHref?: string;
+  current?: 'home' | 'weekly' | 'archive' | 'tags' | 'about' | 'post';
+  ogType?: 'website' | 'article';
+  noindex?: boolean;
+}
+
+const {
+  lang,
+  title,
+  description = siteConfig.description[lang],
+  switchHref,
+  altHref,
+  current,
+  ogType = 'website',
+  noindex = false,
+} = Astro.props;
+
+const l = getLabels(lang);
+const siteName = siteConfig.title;
+const fullTitle = title ? `${title} · ${siteName}` : `${siteName}${lang === 'zh' ? ' 的博客' : ' — notes'}`;
+const canonical = new URL(Astro.url.pathname, Astro.site ?? Astro.url);
+const ogLocale = lang === 'zh' ? 'zh_CN' : 'en_US';
+const base = Astro.site ?? Astro.url;
+const zhAlternate = altHref ? (lang === 'zh' ? canonical.toString() : new URL(altHref, base).toString()) : null;
+const enAlternate = altHref ? (lang === 'en' ? canonical.toString() : new URL(altHref, base).toString()) : null;
+---
+
+<!doctype html>
+<html lang={l.htmlLang}>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>{fullTitle}</title>
+    <meta name="description" content={description} />
+    <link rel="canonical" href={canonical} />
+    {noindex && <meta name="robots" content="noindex" />}
+
+    <meta name="theme-color" content="#f4f4f0" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#181816" media="(prefers-color-scheme: dark)" />
+    <meta name="color-scheme" content="light dark" />
+
+    <meta property="og:locale" content={ogLocale} />
+    <meta property="og:type" content={ogType} />
+    <meta property="og:site_name" content={siteName} />
+    <meta property="og:title" content={fullTitle} />
+    <meta property="og:description" content={description} />
+    <meta property="og:url" content={canonical} />
+    <meta name="twitter:card" content="summary" />
+    <meta name="twitter:title" content={fullTitle} />
+    <meta name="twitter:description" content={description} />
+
+    {zhAlternate && enAlternate && (
+      <>
+        <link rel="alternate" hreflang="zh-CN" href={zhAlternate} />
+        <link rel="alternate" hreflang="en" href={enAlternate} />
+        <link rel="alternate" hreflang="x-default" href={zhAlternate} />
+      </>
+    )}
+
+    <link rel="alternate" type="application/rss+xml" title={`${siteName} · ${l.rss}`} href={rssPath(lang)} />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+
+    <link rel="preconnect" href="https://gw.alipayobjects.com" crossorigin />
+    <link rel="stylesheet" href="/fonts/tsanger-jinkai.css" media="print" onload="this.media='all'" />
+    <noscript><link rel="stylesheet" href="/fonts/tsanger-jinkai.css" /></noscript>
+
+    <script is:inline>
+      (function () {
+        try {
+          var theme = localStorage.getItem('theme');
+          if (theme === 'light' || theme === 'dark') {
+            document.documentElement.dataset.theme = theme;
+          }
+        } catch (e) {}
+      })();
+    </script>
+
+    <slot name="head" />
+  </head>
+  <body>
+    <a class="skip-link" href="#main">{l.skip}</a>
+
+    <Header lang={lang} switchHref={switchHref} current={current} />
+
+    <main id="main" tabindex="-1">
+      <div class="container">
+        <slot />
+      </div>
+    </main>
+
+    <Footer lang={lang} />
+    <SearchDialog lang={lang} />
+  </body>
+</html>

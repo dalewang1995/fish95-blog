@@ -1,0 +1,42 @@
+---
+import BaseLayout from '../../../layouts/BaseLayout.astro';
+import PostList from '../../../components/PostList.astro';
+import Pagination from '../../../components/Pagination.astro';
+import { getPosts, paginate, totalPages, type Lang, type Post } from '../../../lib/posts';
+import { getLabels, pagePath } from '../../../lib/i18n';
+
+interface Props {
+  page: number;
+  posts: Post[];
+  total: number;
+}
+
+export async function getStaticPaths() {
+  const lang: Lang = 'en';
+  const posts = await getPosts(lang);
+  const total = totalPages(posts);
+  return Array.from({ length: Math.max(0, total - 1) }, (_, index) => {
+    const page = index + 2;
+    return {
+      params: { page: String(page) },
+      props: { page, posts: paginate(posts, page), total },
+    };
+  });
+}
+
+const lang: Lang = 'en';
+const l = getLabels(lang);
+const { page, posts, total } = Astro.props as Props;
+---
+
+<BaseLayout
+  lang={lang}
+  title={`Page ${page}`}
+  switchHref="/"
+  altHref="/"
+  current="home"
+>
+  <h1 class="section-label">{l.newest} · Page {page}</h1>
+  <PostList posts={posts} lang={lang} />
+  <Pagination current={page} total={total} lang={lang} hrefFor={(target) => pagePath(lang, target)} />
+</BaseLayout>

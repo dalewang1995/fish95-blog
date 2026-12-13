@@ -1,0 +1,34 @@
+---
+import { getLabels, postPath } from '../lib/i18n';
+import { isoDate, type Lang, type Post } from '../lib/posts';
+
+interface Props {
+  posts: Post[];
+  lang: Lang;
+}
+
+const { posts, lang } = Astro.props;
+const l = getLabels(lang);
+const slugify = (value: string) => value.replace(/[^a-zA-Z0-9-]/g, '-');
+---
+
+<ul class="post-list">
+  {posts.map((post) => {
+    const titleId = `post-title-${post.lang}-${slugify(post.id)}`;
+    return (
+      <li>
+        <article class="post-item" aria-labelledby={titleId}>
+          <p class="post-meta">
+            <time datetime={isoDate(post.date)}>{isoDate(post.date)}</time>
+            <span class="dot" aria-hidden="true"></span>
+            <span>{l.minutes(post.minutes)}</span>
+          </p>
+          <h2 class="post-title" id={titleId}>
+            <a href={postPath(lang, post.id)}>{post.title}</a>
+          </h2>
+          <p class="post-excerpt">{post.description}</p>
+        </article>
+      </li>
+    );
+  })}
+</ul>
