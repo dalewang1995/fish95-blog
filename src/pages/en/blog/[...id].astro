@@ -1,6 +1,7 @@
 ---
 import { getEntry, render } from 'astro:content';
 import BaseLayout from '../../../layouts/BaseLayout.astro';
+import Comments from '../../../components/Comments.astro';
 import { getPosts, hasPost, isoDate, formatDate, prevNext, type Lang, type Post } from '../../../lib/posts';
 import { getLabels, postPath, tagPath, homePath } from '../../../lib/i18n';
 import { siteConfig } from '../../../site.config';
@@ -108,4 +109,6 @@ const jsonLd = JSON.stringify({
 
     <a class="back-home" href={homePath(lang)}>← {l.backHome}</a>
   </article>
+
+  <Comments lang={lang} />
 </BaseLayout>

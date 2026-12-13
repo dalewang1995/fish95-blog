@@ -15,4 +15,10 @@ export const siteConfig = {
     x: 'https://x.com/dalewang1995',
     email: '',
   },
+  giscus: {
+    repo: 'dalewang1995/fish95-blog',
+    repoId: 'R_kgDOWRzjqQ',
+    category: 'Announcements',
+    categoryId: 'DIC_kwDOWRzjqc4DNXhL',
+  },
 };

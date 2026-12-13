@@ -1,0 +1,72 @@
+---
+import { getLabels } from '../lib/i18n';
+import { siteConfig } from '../site.config';
+import type { Lang } from '../lib/posts';
+
+interface Props {
+  lang: Lang;
+}
+
+const { lang } = Astro.props;
+const l = getLabels(lang);
+const { giscus } = siteConfig;
+const configured = Boolean(giscus.repoId && giscus.categoryId);
+---
+
+{configured && (
+  <section class="comments" aria-label={l.comments}>
+    <h2 class="comments-title">{l.comments}</h2>
+    <p class="comments-note">{l.commentsNote}</p>
+    <div
+      class="comments-frame"
+      data-giscus
+      data-repo={giscus.repo}
+      data-repo-id={giscus.repoId}
+      data-category={giscus.category}
+      data-category-id={giscus.categoryId}
+      data-giscus-lang={lang === 'zh' ? 'zh-CN' : 'en'}
+    ></div>
+  </section>
+)}
+
+<script>
+  const host = document.querySelector<HTMLElement>('[data-giscus]');
+  if (host) {
+    const resolvedTheme = () => {
+      const stored = document.documentElement.dataset.theme;
+      if (stored === 'light' || stored === 'dark') return stored;
+      return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+    };
+
+    const script = document.createElement('script');
+    script.src = 'https://giscus.app/client.js';
+    script.async = true;
+    script.crossOrigin = 'anonymous';
+    const attrs: Record<string, string | undefined> = {
+      'data-repo': host.dataset.repo,
+      'data-repo-id': host.dataset.repoId,
+      'data-category': host.dataset.category,
+      'data-category-id': host.dataset.categoryId,
+      'data-mapping': 'pathname',
+      'data-strict': '0',
+      'data-reactions-enabled': '1',
+      'data-emit-metadata': '0',
+      'data-input-position': 'top',
+      'data-theme': resolvedTheme(),
+      'data-lang': host.dataset.giscusLang,
+      'data-loading': 'lazy',
+    };
+    for (const [key, value] of Object.entries(attrs)) {
+      if (value) script.setAttribute(key, value);
+    }
+    host.appendChild(script);
+
+    new MutationObserver(() => {
+      const frame = document.querySelector<HTMLIFrameElement>('iframe.giscus-frame');
+      frame?.contentWindow?.postMessage(
+        { giscus: { setConfig: { theme: resolvedTheme() } } },
+        'https://giscus.app',
+      );
+    }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+  }
+</script>

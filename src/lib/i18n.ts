@@ -76,6 +76,8 @@ export const labels = {
     publishedOn: '发布于',
     updatedOn: '更新于',
     rss: 'RSS 订阅',
+    comments: '评论',
+    commentsNote: '评论由 GitHub Discussions 提供，登录 GitHub 后即可参与。',
   },
   en: {
     htmlLang: 'en',
@@ -111,6 +113,8 @@ export const labels = {
     publishedOn: 'Published',
     updatedOn: 'Updated',
     rss: 'RSS feed',
+    comments: 'Comments',
+    commentsNote: 'Comments are powered by GitHub Discussions. Sign in with GitHub to join.',
   },
 } as const;
 
