@@ -1,27 +1,23 @@
 ---
 title: 把这个博客搭起来
-description: 从 Astro 静态生成、双语路由、站内搜索，到 Cloudflare Pages 自动部署和 giscus 评论，记录这个小站背后的实现与踩过的坑。
+description: 这个站点怎么从 Markdown 变成线上页面：Astro、Cloudflare Pages、搜索、双语和评论。
 date: 2026-12-13
 tags: [Astro, 前端, 部署]
 ---
 
-[上一篇](/blog/hello-world/)说想写写这个小站是怎么搭的。拖了几天，现在把实现细节一次写完：技术选型、双语与搜索、部署与评论，以及过程中真实踩过的坑。不是教程，更像一份施工记录。
+[上一篇](/blog/hello-world/)提到会写搭建过程，拖了几天，现在把细节补齐：选型、路由、搜索、部署和评论。主要是给自己留个记录，以后迁移时少踩一遍坑。
 
-## 一页纸技术栈
+## 用了什么
 
-| 层 | 选择 | 说明 |
-| --- | --- | --- |
-| 内容 | Markdown + Astro Content Collections | 内容就是仓库里的纯文本 |
-| 页面 | Astro 静态输出 | 构建时生成 HTML，不经过服务端 |
-| 样式 | 手写 CSS | 一份变量表，约 20KB |
-| 交互 | 原生脚本，内联 | 无前端框架，按需加载 |
-| 搜索 | 构建时 JSON 索引 | 首次打开搜索框才请求 |
-| 部署 | Cloudflare Pages + GitHub Actions | push 即发布 |
-| 评论 | giscus + GitHub Discussions | 不自建数据库 |
+内容是一堆 Markdown 文件，放在 Astro 的 content collections 里。构建时全部生成静态 HTML，线上没有服务端。
 
-## 内容就是 Markdown
+样式是手写的 CSS，二十来 KB，没有用 Tailwind 或组件库。交互只有主题切换、搜索和评论，都是原生脚本，没有前端框架。
 
-每篇文章是一个 Markdown 文件，Frontmatter 只有五个字段：标题、描述、日期、标签、是否草稿。中文和英文各一个集合，schema 共用：
+托管在 Cloudflare Pages，GitHub Actions 负责构建和上传。评论用 giscus，数据存在仓库的 GitHub Discussions 里，不自建数据库。
+
+## 内容和构建
+
+每篇文章一个 `.md`，Frontmatter 几个字段：
 
 ```ts
 const postSchema = z.object({
@@ -34,11 +30,13 @@ const postSchema = z.object({
 });
 ```
 
-剩下的工作都在构建时完成：过滤草稿、按日期排序、计算阅读时间（中文按每分钟 400 字）、生成上一篇/下一篇、RSS、sitemap 和搜索索引。四十多个页面构建不到一秒，发布就是一次 `git push`。
+构建时过滤 `draft`、按日期排序、算阅读时间、生成上一篇/下一篇，顺便产出 RSS、sitemap 和搜索索引。阅读时间按中文 400 字/分钟算，统计前会去掉代码块和图片，不然代码多的文章会显示得很夸张。
 
-## 双语不是复制两份
+现在 48 个页面，构建不到一秒。发布就是 commit + push，Actions 跑完大概半分钟，线上就换了。
 
-中文在根路径，英文统一放在 `/en/` 下。所有链接由一个小模块生成，页面里只写 `postPath(lang, id)`，不手拼字符串：
+## 双语
+
+中文在根路径，英文统一放在 `/en/` 下。页面里的链接都走一个小模块，避免手拼：
 
 ```ts
 export function postPath(lang: Lang, id: string): string {
@@ -46,59 +44,61 @@ export function postPath(lang: Lang, id: string): string {
 }
 ```
 
-页面头部同时输出 canonical 和 hreflang。只有当另一语言存在对应译文时，文章里才显示「English version」的提示，否则安静地不显示——不机翻，也不假装完整。
+canonical 和 hreflang 由布局统一输出。只有另一语言确实有对应文章时，正文里才显示「English version」；没有就不显示，读者不会点进一个空页面。
 
-语言偏好也自己管：点击 Header 的切换按钮时写入 `localStorage`，首次访问则看 `navigator.languages`。这里刻意没有做 IP 归属地判断：静态站点没有服务端，CDN 缓存又会让响应与访客错位；更重要的是，语言本来就该由用户决定，而不是由 IP 猜。
+语言偏好的处理比较克制：点 Header 的切换按钮时写 `localStorage`；第一次访问看 `navigator.languages`，非中文环境才跳 `/en/`。
 
 ```js
 var stored = localStorage.getItem('lang');
 if (stored === 'zh' || stored === 'en') return;
-if (navigator.webdriver) return; // 爬虫的 navigator.language 不可靠
+if (navigator.webdriver) return;
 var preferred = String(navigator.languages?.[0] ?? navigator.language).toLowerCase();
 if (!preferred || preferred.indexOf('zh') === 0) return;
 location.replace('/en/');
 ```
 
-这段脚本放在首页 head 里，只在没有偏好时执行；只有检测到非中文环境才跳去 `/en/`，中文用户不会被无故重定向。
+我没做 IP 归属地判断。静态站点没有服务端，CDN 缓存会让响应和访客对不上；而且语言这种事，猜错的代价比不问还高。
 
-## 排版：一种中文字体，两套颜色
+## 字体和颜色
 
-中文主字体是锦楷（TsangerJinKai02），拉丁文字用 Charter，等宽用系统字体。锦楷按 `unicode-range` 切成近百个子集，浏览器只下载页面实际出现的字形。字体样式表用非阻塞方式加载，避免首屏等字体：
+中文字体只用了锦楷一种，拉丁字母用 Charter，代码用系统等宽。锦楷的包很大，好在原样式表按 `unicode-range` 切成了很多子集，浏览器只会下载页面里真正出现的字。
+
+字体样式表用 `media="print"` 先加载，完成后切回 `all`，这样首屏不会被字体文件堵住：
 
 ```html
 <link rel="stylesheet" href="/fonts/tsanger-jinkai.css" media="print" onload="this.media='all'" />
 ```
 
-颜色只有一组变量：暖白纸面 `#f4f4f0`、暖黑 `#181816`、墨色文字、低对比度分隔线。默认跟随系统主题，用户手动切换后写入 `localStorage`；读取偏好的脚本放在 head 的内联代码里，在首次绘制前执行，所以不会出现「先白后黑」的闪烁。
+颜色是一组 CSS 变量，浅色暖白 `#f4f4f0`，深色暖黑 `#181816`。默认跟系统主题走，手动切换后记到 `localStorage`。读偏好的那几行脚本必须内联在 `<head>` 里，晚一步执行就会看到页面先白后黑。
 
-## 搜索：30KB 索引，零后端
+## 搜索
 
-构建时把所有文章和周刊压成一份 JSON：标题、描述、标签、日期、链接，以及正文前 1200 字。现在整份索引不到 30KB，第一次打开搜索框时才请求，之后在本地过滤。
+构建时把所有文章和周刊压成 `/search-index.json`：标题、描述、标签、日期、链接，正文截前 1200 字。现在整份不到 30KB，第一次打开搜索框才请求，之后在本地过滤。
 
-匹配规则很朴素：空格分词，每个词都要命中，标题、描述、标签、正文都参与；命中词用 `<mark>` 标出。键盘操作是完整的：`/` 打开，`↑↓` 选择，`Enter` 进入，`Esc` 关闭并把焦点还给触发按钮。没有搜索服务、没有账号，也没有请求日志。
+没有引入分词库。按空格切词，每个词都要命中，标题、描述、标签、正文都参与，命中部分用 `<mark>` 标出来。键盘支持 `/` 打开、`↑↓` 选择、`Enter` 进入、`Esc` 关闭。没有搜索服务，也就没有额外的账号和日志。
 
-## 部署：一次 push，剩下的交给 Actions
+## 部署
 
-托管在 Cloudflare Pages，部署由 GitHub Actions 完成：
+Pages 项目是 Direct Upload 创建的，构建交给 Actions：
 
-- push 到 `main` 触发，也保留手动触发；
-- 先检查 `CLOUDFLARE_API_TOKEN` 是否存在，没有就跳过，避免迁移仓库或 fork 时一直红灯；
+- push 到 `main` 触发；
+- 先看 `CLOUDFLARE_API_TOKEN` 在不在，不在就整份跳过；
 - `npm ci && npm run build`；
-- 用 `wrangler-action` 执行 `pages deploy dist`。
+- `wrangler-action` 执行 `pages deploy dist`。
 
-同一条流水线设置了 `concurrency`，连续提交时会取消正在进行的旧任务，避免旧构建最后完成、覆盖新版本。
+token 检查是给自己留的后路：以后 fork 或者换仓库，没配 secret 时至少不会一直红。
 
-这里有个容易忽略的点：Pages 项目如果是 Direct Upload 创建的，不能事后改成 Git 连接。我一开始就没让 Pages 直接拉仓库，而是让 Actions 构建后用 wrangler 上传——构建环境、Node 版本和依赖完全可控，也不依赖 Pages 的构建镜像。
+Direct Upload 的项目不能事后改成 Pages 直连 Git。我选 Actions 的原因是构建环境由 workflow 决定，升级 Node 只改一处；代价是 Pages 自带的 Git 预览用不上，需要 preview 得自己加一步。
 
-自定义域名也踩过一次坑。DNS 里加了一条 CNAME 指向 `pages.dev`，访问 `www` 仍然报 522。原因是只加了 DNS 记录，没有在 Pages 项目里绑定这个域名；补上 Custom domain 之后，证书签发和解析才真正生效。DNS 只负责把流量指过来，Host 是否被项目接受是另一回事。
+域名这块折腾最久。DNS 里加了 CNAME 指向 `pages.dev`，`www` 还是 522。查了一圈才发现，只在 DNS 加记录不够，还得在 Pages 的 Custom domains 里绑定这个域名，等证书签发完才正常。
 
-## 评论：giscus 与一套自己的主题
+## 评论
 
-评论用 giscus：数据存在仓库的 GitHub Discussions 里，登录用 GitHub 账号，不需要自建数据库。每篇文章按 slug 绑定一个 Discussion（`mapping=specific`、`strict=1`），中英文共用同一串评论。
+giscus 省掉了自建评论系统的数据库，读者用 GitHub 账号登录就能评论；代价也很直接：没有 GitHub 账号的人就参与不了。
 
-giscus 是跨域 iframe，站点的字体和颜色进不去，所以主题必须单独写一份 CSS，放在自己的域名下，通过 `data-theme` 传给 iframe。我做了浅色和深色两份，变量对齐站点配色，字体用 `@import` 引入同一套锦楷子集。
+每篇文章绑一个 Discussion，`mapping=specific`，slug 作为 `term`，`strict=1`，中英文共用同一串。giscus 是跨域 iframe，站点的 CSS 管不到里面，主题必须单独写一份，放在自己域名下，再通过 `data-theme` 传给 iframe。浅色、深色各一份，字体用 `@import` 把锦楷引进去。
 
-切换站点主题时，通过 `postMessage` 通知 iframe 换主题：
+站点切换主题时，用 `postMessage` 通知 iframe：
 
 ```ts
 frame?.contentWindow?.postMessage(
@@ -107,19 +107,23 @@ frame?.contentWindow?.postMessage(
 );
 ```
 
-另外两处小优化：评论区在距视口约三屏时提前加载，读者滚到时基本已经就绪；输入框放在底部，读完评论顺手就能写。
+这段比看起来麻烦：iframe 可能还没加载完，要监听它出现；站点切主题时又得再发一次。
 
-## 几个真实的坑
+加载上，评论框离视口还有三屏就开始加载，滚到下面时一般已经好了。输入框放在底部，看完评论顺手就能打字。
 
-- **项目类型**：Direct Upload 的 Pages 项目不能转换成 Git 集成。选型时要想清楚，是「Pages 拉代码」还是「Actions 推产物」。
-- **HTTP/2**：某次 `git push` 连续报 `HTTP/2 framing layer` 错误，改用 `git -c http.version=HTTP/1.1 push` 才成功。网络中间层不稳定时，退回 HTTP/1.1 往往比反复重试有效。
-- **giscus**：仓库要安装 giscus App 并开启 Discussions，否则组件只会显示一行错误。
-- **爬虫**：语言检测在 headless 环境里并不可靠，脚本跳过 `navigator.webdriver`，避免影响收录。
+## 踩过的坑
 
-## 取舍
+- Pages 的 Direct Upload 和 Git 集成是两条路，建项目时选错只能重建。
+- 仓库没装 giscus App 或没开 Discussions 时，组件只会显示一行错误，文档里不太显眼。
+- 有一次 `git push` 一直报 `HTTP/2 framing layer` 错误，重试也没用，改成 `git -c http.version=HTTP/1.1 push` 才推上去。
+- 语言检测在 headless 浏览器里不可靠，脚本里遇到 `navigator.webdriver` 直接返回。
 
-这套方案不适合所有人：评论依赖 GitHub 账号，会把一部分读者挡在门外；搜索索引随文章数线性增长；双语内容需要自己维护两份 Markdown。
+## 之后
 
-但对我而言，它的边界很清楚：没有数据库、没有服务端、没有前端框架，所有内容都是 Git 里的纯文本，构建产物是几十个静态文件。十年后即使 Astro 不再流行，Markdown 还在，迁移也只是换一个生成器的事。
+如果重来，我会考虑换一个不强制 GitHub 登录的评论方案，比如 Waline。双语也有成本：改一个错别字要改两个文件，时间久了容易漏。
 
-这大概就是「安静」的技术含义：不是没有技术，而是技术退到内容后面，平时不出声。
+搜索索引现在很小，文章多了可能要分片；不过那是以后的事。
+
+目前这套东西还够用：没有数据库和服务端要维护，内容都在 Git 里，构建出来是静态文件。真到要迁移，把 Markdown 拿走就行。
+
+先这样写着，等问题真的出现再改。
