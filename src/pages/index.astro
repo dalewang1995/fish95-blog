@@ -14,6 +14,23 @@ const pagePosts = paginate(posts, 1);
 ---
 
 <BaseLayout lang={lang} switchHref="/en/" altHref="/en/" current="home">
+  <Fragment slot="head">
+    <script is:inline>
+      (function () {
+        try {
+          var stored = localStorage.getItem('lang');
+          if (stored === 'zh' || stored === 'en') return;
+          // 爬虫的 navigator.language 不可靠，不做跳转以免干扰收录
+          if (navigator.webdriver) return;
+          var list = navigator.languages && navigator.languages.length ? navigator.languages : [navigator.language];
+          var preferred = String((list && list[0]) || '').toLowerCase();
+          if (!preferred || preferred.indexOf('zh') === 0) return;
+          location.replace('/en/');
+        } catch (e) {}
+      })();
+    </script>
+  </Fragment>
+
   <section class="intro" aria-labelledby="home-title">
     <h1 id="home-title" class="visually-hidden">{siteConfig.title} 的博客</h1>
     <p>{siteConfig.intro.zh}</p>

@@ -60,6 +60,7 @@ const currentAttr = (key: string) => (current === key ? 'page' : undefined);
         href={switchHref}
         hreflang={lang === 'zh' ? 'en' : 'zh-CN'}
         lang={lang === 'zh' ? 'en' : 'zh-CN'}
+        data-lang-switch={lang === 'zh' ? 'en' : 'zh'}
         aria-label={l.switchTo}
       >
         {l.switchToShort}
@@ -142,6 +143,16 @@ const currentAttr = (key: string) => (current === key ? 'page' : undefined);
       syncLabels();
     }
   });
+
+  for (const link of document.querySelectorAll<HTMLAnchorElement>('[data-lang-switch]')) {
+    link.addEventListener('click', () => {
+      try {
+        localStorage.setItem('lang', link.dataset.langSwitch ?? '');
+      } catch (error) {
+        /* 隐私模式下忽略存储失败 */
+      }
+    });
+  }
 
   syncLabels();
 </script>
