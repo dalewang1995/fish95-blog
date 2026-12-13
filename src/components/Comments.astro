@@ -61,12 +61,18 @@ const configured = Boolean(giscus.repoId && giscus.categoryId);
     }
     host.appendChild(script);
 
-    new MutationObserver(() => {
+    const syncTheme = () => {
       const frame = document.querySelector<HTMLIFrameElement>('iframe.giscus-frame');
       frame?.contentWindow?.postMessage(
         { giscus: { setConfig: { theme: resolvedTheme() } } },
         'https://giscus.app',
       );
-    }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+    };
+
+    new MutationObserver(syncTheme).observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ['data-theme'],
+    });
+    new MutationObserver(syncTheme).observe(host, { childList: true, subtree: true });
   }
 </script>
