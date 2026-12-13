@@ -110,5 +110,5 @@ const jsonLd = JSON.stringify({
     <a class="back-home" href={homePath(lang)}>← {l.backHome}</a>
   </article>
 
-  <Comments lang={lang} />
+  <Comments lang={lang} postId={post.id} />
 </BaseLayout>

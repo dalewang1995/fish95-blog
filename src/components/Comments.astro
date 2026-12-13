@@ -5,9 +5,10 @@ import type { Lang } from '../lib/posts';
 
 interface Props {
   lang: Lang;
+  postId: string;
 }
 
-const { lang } = Astro.props;
+const { lang, postId } = Astro.props;
 const l = getLabels(lang);
 const { giscus } = siteConfig;
 const configured = Boolean(giscus.repoId && giscus.categoryId);
@@ -15,8 +16,6 @@ const configured = Boolean(giscus.repoId && giscus.categoryId);
 
 {configured && (
   <section class="comments" aria-label={l.comments}>
-    <h2 class="comments-title">{l.comments}</h2>
-    <p class="comments-note">{l.commentsNote}</p>
     <div
       class="comments-frame"
       data-giscus
@@ -24,6 +23,7 @@ const configured = Boolean(giscus.repoId && giscus.categoryId);
       data-repo-id={giscus.repoId}
       data-category={giscus.category}
       data-category-id={giscus.categoryId}
+      data-term={postId}
       data-giscus-lang={lang === 'zh' ? 'zh-CN' : 'en'}
     ></div>
   </section>
@@ -37,34 +37,53 @@ const configured = Boolean(giscus.repoId && giscus.categoryId);
       if (stored === 'light' || stored === 'dark') return stored;
       return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
     };
+    const themeUrl = () =>
+      new URL(`/giscus/${resolvedTheme()}.css`, location.origin).href;
 
-    const script = document.createElement('script');
-    script.src = 'https://giscus.app/client.js';
-    script.async = true;
-    script.crossOrigin = 'anonymous';
-    const attrs: Record<string, string | undefined> = {
-      'data-repo': host.dataset.repo,
-      'data-repo-id': host.dataset.repoId,
-      'data-category': host.dataset.category,
-      'data-category-id': host.dataset.categoryId,
-      'data-mapping': 'pathname',
-      'data-strict': '0',
-      'data-reactions-enabled': '1',
-      'data-emit-metadata': '0',
-      'data-input-position': 'top',
-      'data-theme': resolvedTheme(),
-      'data-lang': host.dataset.giscusLang,
-      'data-loading': 'lazy',
+    const load = () => {
+      const script = document.createElement('script');
+      script.src = 'https://giscus.app/client.js';
+      script.async = true;
+      script.crossOrigin = 'anonymous';
+      const attrs: Record<string, string | undefined> = {
+        'data-repo': host.dataset.repo,
+        'data-repo-id': host.dataset.repoId,
+        'data-category': host.dataset.category,
+        'data-category-id': host.dataset.categoryId,
+        'data-mapping': 'specific',
+        'data-term': host.dataset.term,
+        'data-strict': '1',
+        'data-reactions-enabled': '1',
+        'data-emit-metadata': '0',
+        'data-input-position': 'bottom',
+        'data-theme': themeUrl(),
+        'data-lang': host.dataset.giscusLang,
+      };
+      for (const [key, value] of Object.entries(attrs)) {
+        if (value) script.setAttribute(key, value);
+      }
+      host.appendChild(script);
     };
-    for (const [key, value] of Object.entries(attrs)) {
-      if (value) script.setAttribute(key, value);
+
+    // giscus 要等 GitHub 响应几秒，提前三屏加载，滚到评论区时已经就绪。
+    if (!('IntersectionObserver' in window)) {
+      load();
+    } else {
+      const observer = new IntersectionObserver(
+        (entries) => {
+          if (!entries.some((entry) => entry.isIntersecting)) return;
+          observer.disconnect();
+          load();
+        },
+        { rootMargin: '0px 0px 300% 0px' },
+      );
+      observer.observe(host);
     }
-    host.appendChild(script);
 
     const syncTheme = () => {
       const frame = document.querySelector<HTMLIFrameElement>('iframe.giscus-frame');
       frame?.contentWindow?.postMessage(
-        { giscus: { setConfig: { theme: resolvedTheme() } } },
+        { giscus: { setConfig: { theme: themeUrl() } } },
         'https://giscus.app',
       );
     };
